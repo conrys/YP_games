@@ -1,16 +1,53 @@
 {
   "name": "yp-games-launcher",
+  "productName": "YP Games",
   "private": true,
   "type": "module",
   "version": "0.1.0",
-  "description": "Local multiplayer game platform (Jackbox-style) — play games on a shared screen using phones as controllers",
+  "description": "Local multiplayer game platform (Jackbox-style)",
+  "main": "electron/main.cjs",
   "scripts": {
-    "dev": "node server/index.js",
-    "start": "node server/index.js"
+    "dev:hub": "node server/index.js",
+    "dev:electron": "electron .",
+    "start": "electron .",
+    "build": "electron-builder",
+    "build:win": "electron-builder --win --x64"
   },
   "dependencies": {
     "express": "^5.1.0",
     "socket.io": "^4.8.1",
     "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "com.ypgames.launcher",
+    "productName": "YP Games",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**/*",
+      "server/**/*",
+      "games/**/*",
+      "simple-games/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      { "from": "games", "to": "games" },
+      { "from": "simple-games", "to": "simple-games" },
+      { "from": "node_modules", "to": "node_modules" }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "electron/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "YP Games"
+    }
   }
 }

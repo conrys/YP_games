@@ -4,7 +4,8 @@ import { Server } from 'socket.io';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import os from 'os';
-import fs from 'fs';
+import { GameScanner } from './core/GameScanner.js';
+import { GameHost } from './core/GameHost.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -14,7 +15,6 @@ const app = express();
 const httpServer = http.createServer(app);
 const io = new Server(httpServer, { cors: { origin: '*' } });
 
-app.use(express.static(join(__dirname, '../public')));
 app.use(express.json());
 
 function getLocalIP() {
@@ -28,261 +28,138 @@ function getLocalIP() {
 }
 
 const LOCAL_IP = getLocalIP();
+const scanner = new GameScanner();
+const gameHost = new GameHost();
 
-// ——— Quiz Game State ———
-const QUESTIONS_FILE = join(__dirname, 'games', 'questions.json');
+// Скануємо ігри при старті
+scanner.scan();
 
-function loadQuestions() {
-  try {
-    let raw = fs.readFileSync(QUESTIONS_FILE, 'utf-8');
-    if (raw.charCodeAt(0) === 0xFEFF) raw = raw.slice(1);
-    return JSON.parse(raw);
-  } catch {
-    return { rounds: [] };
-  }
-}
-
-const game = {
-  state: 'idle', // idle | lobby | playing | ended
-  players: [],
-  questions: null,
-  topics: [],
-  currentRound: 0,
-  currentQuestion: null,
-  currentPlayerIdx: 0,
-  timerInterval: null,
-  questionLocked: false,
-  timeLimit: 60,
-};
-
-function initGame() {
-  game.state = 'lobby';
-  game.players = [];
-  game.questions = loadQuestions();
-  game.currentRound = 0;
-  game.currentQuestion = null;
-  game.currentPlayerIdx = 0;
-  loadRound();
-}
-
-function loadRound() {
-  const round = game.questions.rounds[game.currentRound];
-  if (!round) return;
-  game.topics = JSON.parse(JSON.stringify(round.categories));
-  for (const cat of game.topics) {
-    for (const q of (cat.questions || [])) {
-      q.played = false;
-    }
-  }
-  io.emit('updateTopics', game.topics);
-  io.emit('updateRound', game.currentRound + 1);
-}
-
-function broadcastPlayers() {
-  io.emit('updatePlayers', game.players.map(p => ({ name: p.name, score: p.score, id: p.id })));
-}
-
-function startTimer(duration) {
-  stopTimer();
-  let remaining = duration;
-  io.emit('updateTimer', remaining);
-  game.timerInterval = setInterval(() => {
-    remaining--;
-    io.emit('updateTimer', remaining);
-    if (remaining <= 0) handleTimeUp();
-  }, 1000);
-}
-
-function stopTimer() {
-  if (game.timerInterval) {
-    clearInterval(game.timerInterval);
-    game.timerInterval = null;
-  }
-  io.emit('updateTimer', -1);
-}
-
-function handleTimeUp() {
-  stopTimer();
-  if (game.currentQuestion && !game.questionLocked) {
-    io.emit('timeIsUp', { question: game.currentQuestion.data, selectedIndex: -1 });
-    setTimeout(() => {
-      io.emit('questionClosed');
-      setTimeout(() => nextPlayer(), 500);
-    }, 5000);
-  }
-}
-
-function nextPlayer() {
-  if (game.players.length === 0) return;
-  game.currentPlayerIdx = (game.currentPlayerIdx + 1) % game.players.length;
-  io.emit('updateCurrentPlayer', game.players[game.currentPlayerIdx].name);
-  checkRoundComplete();
-}
-
-function checkRoundComplete() {
-  let allPlayed = true;
-  for (const cat of game.topics) {
-    for (const q of (cat.questions || [])) {
-      if (!q.played) { allPlayed = false; break; }
-    }
-    if (!allPlayed) break;
-  }
-  if (allPlayed && game.currentRound < game.questions.rounds.length - 1) {
-    game.currentRound++;
-    io.emit('roundStart', game.currentRound + 1);
-    loadRound();
-  }
-}
-
-// Init on start
-initGame();
-
-// ——— Routes ———
-app.get('/', (_req, res) => res.sendFile(join(__dirname, '../public/lobby.html')));
-app.get('/game', (_req, res) => res.sendFile(join(__dirname, '../public/games/quiz/game.html')));
-app.get('/player', (_req, res) => res.sendFile(join(__dirname, '../public/games/quiz/player.html')));
+// === ROUTES ===
+app.get('/', (_req, res) => res.sendFile(join(__dirname, '../electron/launcher/index.html')));
 app.get('/health', (_req, res) => res.json({ ok: true }));
-app.get('/meta', (_req, res) => res.json({ baseUrl: `http://${LOCAL_IP}:${PORT}/`, localIp: LOCAL_IP, port: PORT }));
-app.get('/api/games', (_req, res) => res.json({ games: [{ id: 'quiz', name: 'Вікторина', description: 'Класична вікторина', minPlayers: 2, maxPlayers: 8 }] }));
-app.post('/api/rooms', (req, res) => {
-  initGame();
-  res.json({ ok: true, game: 'quiz', gameView: '/game', playerView: '/player' });
+
+app.get('/meta', (_req, res) => {
+  res.json({
+    baseUrl: `http://${LOCAL_IP}:${PORT}/`,
+    localIp: LOCAL_IP,
+    port: PORT,
+  });
 });
 
-// ——— Socket.IO ———
+// API: список ігор (динамічне сканування)
+app.get('/api/games', (_req, res) => {
+  const games = scanner.scan();
+  const activeGames = gameHost.getActiveGames();
+  
+  res.json({
+    games: games.map(g => ({
+      ...g,
+      running: gameHost.isRunning(g.id),
+      port: gameHost.isRunning(g.id) ? gameHost.getGameStatus(g.id).port : null,
+    })),
+  });
+});
+
+// API: запустити гру
+app.post('/api/games/:id/start', (req, res) => {
+  const game = scanner.getGame(req.params.id);
+  if (!game) return res.status(404).json({ error: 'game_not_found' });
+  
+  if (game.type === 'simple') {
+    return res.json({ status: 'simple_game', gameViewPath: game.gameViewPath });
+  }
+  
+  const result = gameHost.startGame(game);
+  res.json(result);
+});
+
+// API: зупинити гру
+app.post('/api/games/:id/stop', (req, res) => {
+  const success = gameHost.stopGame(req.params.id);
+  res.json({ ok: success });
+});
+
+// API: статус гри
+app.get('/api/games/:id/status', (req, res) => {
+  const game = scanner.getGame(req.params.id);
+  if (!game) return res.status(404).json({ error: 'game_not_found' });
+  
+  res.json({
+    ...game,
+    running: gameHost.isRunning(req.params.id),
+    port: gameHost.isRunning(req.params.id) ? gameHost.getGameStatus(req.params.id).port : null,
+  });
+});
+
+// Проксі: якщо гра запущена, проксуємо до неї
+app.use('/games/:gameId', (req, res) => {
+  const gameId = req.params.gameId;
+  const game = scanner.getGame(gameId);
+  
+  if (!game) return res.status(404).send('Game not found');
+  
+  if (game.type === 'simple') {
+    // Прості ігри обслуговуються напряму
+    const filePath = join(game.dir, req.path === '/' ? game.gameViewPath : req.path);
+    return res.sendFile(filePath);
+  }
+  
+  if (!gameHost.isRunning(gameId)) {
+    return res.status(400).send('Game not running. Start it first via /api/games/:id/start');
+  }
+  
+  const { port } = gameHost.getGameStatus(gameId);
+  const targetUrl = `http://localhost:${port}${req.path}`;
+  
+  // Простий проксі через fetch
+  fetch(targetUrl)
+    .then(r => r.text())
+    .then(body => res.send(body))
+    .catch(() => res.status(502).send('Game server error'));
+});
+
+// === Static: launcher UI ===
+app.use(express.static(join(__dirname, '../electron/launcher')));
+
+// === Static: game assets (covers, etc) ===
+app.use('/games', express.static(join(__dirname, '../games')));
+
+// === Static: simple games ===
+app.use('/simple', express.static(join(__dirname, '../simple-games')));
+
+// === Socket.IO: основний хаб ===
 io.on('connection', (socket) => {
-  console.log(`[+] ${socket.id}`);
+  console.log(`[Hub] Підключення: ${socket.id}`);
 
-  socket.on('registerPlayer', ({ name, deviceId }) => {
-    if (!deviceId) { socket.emit('error', { message: 'no deviceId' }); return; }
-    
-    // Check reconnect
-    const existing = game.players.find(p => p.deviceId === deviceId);
-    if (existing) {
-      existing.id = socket.id;
-      socket.emit('registerSuccess', { name: existing.name, deviceId });
-      broadcastPlayers();
-      return;
-    }
-
-    if (game.state !== 'lobby') {
-      socket.emit('error', { message: 'Гра вже почалась' });
-      return;
-    }
-
-    const player = { name: name || 'Гравець', deviceId, id: socket.id, score: 0 };
-    game.players.push(player);
-    socket.emit('registerSuccess', { name: player.name, deviceId });
-    broadcastPlayers();
-    io.emit('message', { text: `${player.name} приєднався!` });
-    console.log(`  ${player.name} joined (${game.players.length} players)`);
+  socket.on('rescanGames', () => {
+    const games = scanner.scan();
+    socket.emit('gamesList', games);
   });
 
   socket.on('disconnect', () => {
-    const idx = game.players.findIndex(p => p.id === socket.id);
-    if (idx >= 0) {
-      const name = game.players[idx].name;
-      game.players.splice(idx, 1);
-      broadcastPlayers();
-      console.log(`  ${name} left`);
-    }
+    console.log(`[Hub] Відключення: ${socket.id}`);
   });
-
-  // Admin/Game view events
-  socket.on('startGame', () => {
-    if (game.players.length < 2) {
-      socket.emit('error', { message: 'Потрібно мінімум 2 гравці' });
-      return;
-    }
-    game.state = 'playing';
-    game.currentPlayerIdx = 0;
-    io.emit('gameStarted');
-    io.emit('updateCurrentPlayer', game.players[0]?.name || '');
-    io.emit('message', { text: 'Гра почалась!' });
-  });
-
-  socket.on('showQuestion', ({ categoryIndex, questionIndex }) => {
-    const cat = game.topics[categoryIndex];
-    if (!cat) return;
-    const q = cat.questions?.[questionIndex];
-    if (!q || q.played) return;
-
-    q.played = true;
-    game.currentQuestion = { categoryIndex, questionIndex, data: q };
-    game.questionLocked = false;
-
-    io.emit('displayQuestion', {
-      question: q,
-      categoryIndex,
-      questionIndex,
-      currentPlayerName: game.players[game.currentPlayerIdx]?.name || '',
-    });
-    io.emit('updateTopics', game.topics);
-    startTimer(q.timeLimit || game.timeLimit);
-  });
-
-  socket.on('adminSelectAnswer', ({ selectedIndex }) => {
-    if (!game.currentQuestion || game.questionLocked) return;
-    game.questionLocked = true;
-    stopTimer();
-
-    const q = game.currentQuestion.data;
-    const correctIndices = q.correctIndices || [];
-    const isCorrect = correctIndices.includes(selectedIndex);
-    const player = game.players[game.currentPlayerIdx];
-
-    if (player) {
-      const points = q.value || 100;
-      player.score += isCorrect ? points : -points;
-      io.to(player.id).emit('playerAnswerResult', { correct: isCorrect, selectedIndex, points: isCorrect ? points : -points });
-    }
-
-    io.emit('timeIsUp', { question: q, selectedIndex });
-    broadcastPlayers();
-
-    setTimeout(() => {
-      io.emit('questionClosed');
-      setTimeout(() => nextPlayer(), 500);
-    }, 5000);
-  });
-
-  socket.on('adminSkipTurn', () => nextPlayer());
-
-  socket.on('adminEndGame', () => {
-    stopTimer();
-    game.state = 'ended';
-    const sorted = [...game.players].sort((a, b) => b.score - a.score);
-    io.emit('finalScoreboard', sorted);
-  });
-
-  socket.on('adminResetGame', () => {
-    stopTimer();
-    initGame();
-    io.emit('gameReset');
-  });
-
-  socket.on('sendReaction', ({ emoji }) => {
-    const player = game.players.find(p => p.id === socket.id);
-    if (player) io.emit('showReaction', { playerName: player.name, emoji });
-  });
-
-  // Send state to newcomers
-  if (game.state === 'lobby') {
-    socket.emit('updatePlayers', game.players.map(p => ({ name: p.name, score: p.score, id: p.id })));
-    socket.emit('updateTopics', game.topics);
-    socket.emit('updateRound', game.currentRound + 1);
-  }
 });
 
+// === Shutdown ===
+process.on('SIGINT', () => {
+  console.log('\n[Hub] Зупинка всіх ігор...');
+  gameHost.stopAll();
+  process.exit(0);
+});
+
+process.on('SIGTERM', () => {
+  gameHost.stopAll();
+  process.exit(0);
+});
+
+// === START ===
 httpServer.listen(PORT, () => {
   console.log(``);
-  console.log(`🎮 YP Games Launcher`);
+  console.log(`🎮 YP Games Hub`);
   console.log(`═══════════════════════════════`);
-  console.log(`  Локально:  http://localhost:${PORT}`);
-  console.log(`  По мережі: http://${LOCAL_IP}:${PORT}`);
-  console.log(``);
-  console.log(`  Екран (ТВ):  http://${LOCAL_IP}:${PORT}/game`);
-  console.log(`  Гравці:      http://${LOCAL_IP}:${PORT}/player`);
-  console.log(`  Lobby:       http://${LOCAL_IP}:${PORT}/`);
+  console.log(`  Local:  http://localhost:${PORT}`);
+  console.log(`  Network: http://${LOCAL_IP}:${PORT}`);
+  console.log(`  Games found: ${scanner.getAll().length}`);
   console.log(`═══════════════════════════════`);
 });

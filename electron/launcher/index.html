@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YP Games Launcher</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f0f23;
+      color: #e0e0e0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 2rem;
+      background: rgba(0,0,0,0.3);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .header h1 {
+      font-size: 1.5rem;
+      background: linear-gradient(90deg, #e94560, #ff6b6b);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .header-actions { display: flex; gap: 0.5rem; }
+    .header-btn {
+      padding: 0.5rem 1rem;
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 8px;
+      background: rgba(255,255,255,0.05);
+      color: #e0e0e0;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: all 0.15s;
+    }
+    .header-btn:hover { background: rgba(233,69,96,0.15); border-color: #e94560; }
+    .hub-status {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      color: #888;
+    }
+    .hub-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #666;
+    }
+    .hub-dot.online { background: #4ade80; box-shadow: 0 0 6px #4ade80; }
+    .hub-dot.offline { background: #e94560; }
+
+    /* Game Grid */
+    .game-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 1.5rem;
+      padding: 2rem;
+    }
+
+    .game-card {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+    .game-card:hover {
+      border-color: #e94560;
+      transform: translateY(-3px);
+      box-shadow: 0 8px 25px rgba(233,69,96,0.15);
+    }
+    .game-card.running {
+      border-color: #4ade80;
+      box-shadow: 0 0 15px rgba(74,222,128,0.15);
+    }
+
+    .game-cover {
+      width: 100%;
+      aspect-ratio: 3/4;
+      background: linear-gradient(135deg, #1a1a2e, #16213e);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 3rem;
+      overflow: hidden;
+    }
+    .game-cover img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .game-cover .placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .game-cover .placeholder span {
+      font-size: 0.7rem;
+      color: #666;
+    }
+
+    .game-info {
+      padding: 0.75rem 1rem;
+    }
+    .game-info h3 {
+      font-size: 1rem;
+      margin-bottom: 0.25rem;
+    }
+    .game-info .desc {
+      font-size: 0.75rem;
+      color: #888;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .game-info .meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 0.5rem;
+      font-size: 0.7rem;
+      color: #666;
+    }
+    .game-info .players {
+      background: rgba(255,255,255,0.06);
+      padding: 0.15rem 0.5rem;
+      border-radius: 4px;
+    }
+    .game-info .type-badge {
+      padding: 0.15rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.65rem;
+    }
+    .type-badge.server { background: rgba(233,69,96,0.15); color: #e94560; }
+    .type-badge.simple { background: rgba(74,222,128,0.15); color: #4ade80; }
+
+    /* Running indicator */
+    .running-badge {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.5rem;
+      background: rgba(74,222,128,0.9);
+      color: #000;
+      font-size: 0.65rem;
+      font-weight: 600;
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+    }
+
+    /* Empty state */
+    .empty-state {
+      text-align: center;
+      padding: 4rem 2rem;
+      color: #666;
+    }
+    .empty-state .icon { font-size: 3rem; margin-bottom: 1rem; }
+    .empty-state p { margin-bottom: 1rem; }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .modal-overlay.show { opacity: 1; pointer-events: all; }
+    .modal {
+      background: #1a1a2e;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 16px;
+      padding: 2rem;
+      max-width: 400px;
+      width: 90%;
+      text-align: center;
+    }
+    .modal h2 { margin-bottom: 0.5rem; }
+    .modal p { color: #888; margin-bottom: 1.5rem; }
+    .modal-actions { display: flex; gap: 0.75rem; justify-content: center; }
+    .modal-btn {
+      padding: 0.6rem 1.5rem;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+    .modal-btn.primary { background: #e94560; color: #fff; }
+    .modal-btn.secondary { background: rgba(255,255,255,0.1); color: #e0e0e0; }
+
+    /* Loading */
+    .loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4rem;
+      color: #666;
+    }
+    .spinner {
+      width: 30px; height: 30px;
+      border: 3px solid rgba(255,255,255,0.1);
+      border-top-color: #e94560;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-right: 1rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div style="display:flex;align-items:center;gap:1rem;">
+      <h1>🎮 YP Games</h1>
+      <div class="hub-status">
+        <span class="hub-dot" id="hubDot"></span>
+        <span id="hubStatusText">Підключення...</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="header-btn" onclick="rescanGames()">🔄 Оновити</button>
+    </div>
+  </header>
+
+  <main id="gameGrid" class="game-grid">
+    <div class="loading">
+      <div class="spinner"></div>
+      <span>Завантаження ігор...</span>
+    </div>
+  </main>
+
+  <!-- Modal: гра запущена -->
+  <div class="modal-overlay" id="modal">
+    <div class="modal">
+      <h2 id="modalTitle">Гра запущена</h2>
+      <p id="modalDesc">Сервер гри активний</p>
+      <div class="modal-actions">
+        <button class="modal-btn primary" id="modalGoBtn">Перейти до гри</button>
+        <button class="modal-btn secondary" id="modalCloseBtn">Закрити гру</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>
