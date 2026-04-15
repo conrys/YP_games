@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Player — YP Games</title>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/player.css">
+</head>
+<body>
+  <!-- Екран реєстрації -->
+  <div id="registerScreen" class="screen">
+    <div class="register-card">
+      <h1>🎮 YP Games</h1>
+      <p class="subtitle">Введи імʼя для підключення</p>
+      
+      <input 
+        type="text" 
+        id="nameInput" 
+        class="input" 
+        placeholder="Твоє імʼя..."
+        maxlength="20"
+        autocomplete="off"
+      >
+      
+      <button id="joinBtn" class="btn btn-primary mt-2">Приєднатися</button>
+      
+      <p class="hint mt-2">Після підключення побачиш інтерфейс гри</p>
+    </div>
+  </div>
+
+  <!-- Екран гри (контент залежить від гри) -->
+  <div id="gameScreen" class="screen hidden">
+    <header class="player-hud">
+      <div class="player-info">
+        <span id="playerName" class="player-name">—</span>
+      </div>
+    </header>
+
+    <main id="gameContent" class="game-content">
+      <!-- Контент гри вставляється сюдинамічно -->
+      <p class="waiting">Очікування гри...</p>
+    </main>
+  </div>
+
+  <!-- Toast container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/player.js"></script>
+</body>
+</html>

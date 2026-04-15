@@ -1,0 +1,274 @@
+/* ====== Quiz Game Styles ====== */
+
+/* Topics Grid */
+.topics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+  width: 100%;
+  max-width: 1200px;
+}
+
+.topic-column {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.topic-header {
+  background: rgba(233, 69, 96, 0.2);
+  padding: 1rem;
+  text-align: center;
+  font-weight: 600;
+  font-size: 1.1rem;
+  border-bottom: 2px solid var(--accent);
+}
+
+.topic-questions {
+  display: flex;
+  flex-direction: column;
+}
+
+.topic-question-btn {
+  padding: 0.75rem 1rem;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.2s;
+  font-size: 0.95rem;
+}
+
+.topic-question-btn:hover:not(:disabled) {
+  background: rgba(233, 69, 96, 0.1);
+  padding-left: 1.5rem;
+}
+
+.topic-question-btn.played {
+  opacity: 0.3;
+  cursor: default;
+  text-decoration: line-through;
+}
+
+/* Question Card (Overlay) */
+.question-card {
+  text-align: center;
+  max-width: 800px;
+}
+
+.question-category {
+  font-size: 0.9rem;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 1rem;
+}
+
+.question-text {
+  font-size: 1.8rem;
+  font-weight: 600;
+  margin-bottom: 1.5rem;
+  line-height: 1.4;
+}
+
+.question-image img,
+.question-image iframe {
+  max-width: 100%;
+  max-height: 400px;
+  border-radius: var(--radius);
+  margin: 1rem 0;
+}
+
+.question-hint {
+  color: var(--text-secondary);
+  font-style: italic;
+  margin-top: 2rem;
+}
+
+/* Answer Card */
+.answer-card {
+  text-align: center;
+}
+
+.answer-card .answer-text {
+  font-size: 1.3rem;
+  margin: 1.5rem 0;
+  line-height: 1.5;
+}
+
+.answer-card .answer-image img {
+  max-width: 100%;
+  max-height: 400px;
+  border-radius: var(--radius);
+}
+
+/* Scoreboard */
+.scoreboard {
+  text-align: center;
+  max-width: 600px;
+  width: 100%;
+}
+
+.scoreboard h2 {
+  font-size: 2.5rem;
+  margin-bottom: 2rem;
+}
+
+#scoreboardList {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.scoreboard-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg-card);
+  padding: 1rem 1.5rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+}
+
+.scoreboard-item.rank-1 {
+  border-color: #ffd700;
+  background: rgba(255, 215, 0, 0.1);
+}
+
+.scoreboard-item .rank {
+  font-size: 1.5rem;
+  width: 40px;
+}
+
+.scoreboard-item .name {
+  flex: 1;
+  font-size: 1.2rem;
+}
+
+.scoreboard-item .score {
+  font-size: 1.5rem;
+  font-weight: bold;
+  color: var(--accent);
+}
+
+/* Current Player Indicator */
+.current-player {
+  background: rgba(233, 69, 96, 0.15);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.current-player strong {
+  color: var(--accent);
+  font-size: 1.1rem;
+}
+
+/* Player Quiz View */
+.question-panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  margin-top: 1rem;
+}
+
+.question-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.question-header span:first-child {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.question-value {
+  font-size: 1.3rem;
+  font-weight: bold;
+}
+
+.question-body {
+  font-size: 1.2rem;
+  margin-bottom: 1.5rem;
+  line-height: 1.5;
+}
+
+/* Result Panel */
+.result-panel {
+  text-align: center;
+  padding: 2rem;
+}
+
+.result-panel #resultIcon {
+  font-size: 4rem;
+  margin-bottom: 1rem;
+}
+
+.result-panel #resultText {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+.result-panel #resultPoints {
+  font-size: 1.2rem;
+  color: var(--text-secondary);
+}
+
+/* Reactions Bar */
+.reactions-bar {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.3);
+  border-top: 1px solid var(--border);
+}
+
+.reaction-btn {
+  font-size: 1.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-card);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.reaction-btn:hover {
+  transform: scale(1.1);
+  border-color: var(--accent);
+}
+
+/* Score Badge */
+.score-badge {
+  background: var(--accent);
+  color: #fff;
+  padding: 0.25rem 0.75rem;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  font-weight: bold;
+}
+
+/* Floating Reactions */
+.floating-reaction {
+  position: fixed;
+  font-size: 2rem;
+  pointer-events: none;
+  animation: floatUp 2s ease-out forwards;
+  z-index: 999;
+}
+
+@keyframes floatUp {
+  0% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(-200px) scale(1.5); opacity: 0; }
+}

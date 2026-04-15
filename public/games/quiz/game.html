@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вікторина — Екран</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f0f23;
+      color: #e0e0e0;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1rem 2rem;
+      background: rgba(0,0,0,0.4);
+      border-bottom: 2px solid #e94560;
+    }
+    .header h1 {
+      font-size: 1.8rem;
+      color: #e94560;
+    }
+    .header .info {
+      display: flex;
+      gap: 1.5rem;
+      align-items: center;
+    }
+    .round-badge {
+      background: #e94560;
+      color: #fff;
+      padding: 0.3rem 0.8rem;
+      border-radius: 8px;
+      font-weight: bold;
+    }
+    .timer-box {
+      font-size: 1.5rem;
+      font-weight: bold;
+      color: #fff;
+      min-width: 50px;
+      text-align: center;
+    }
+    .timer-box.warning { color: #fbbf24; }
+    .timer-box.danger { color: #e94560; animation: pulse 0.5s infinite; }
+    @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+    .current-player {
+      font-size: 1rem;
+      color: #888;
+    }
+    .current-player strong { color: #fff; }
+
+    /* Main layout */
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 260px;
+      height: calc(100vh - 60px);
+    }
+
+    /* Board */
+    .board {
+      padding: 1.5rem;
+      overflow-y: auto;
+    }
+    .board-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0.75rem;
+    }
+    .board-cat {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .board-cat-header {
+      background: rgba(233,69,96,0.15);
+      padding: 0.75rem;
+      text-align: center;
+      font-weight: 600;
+      font-size: 0.95rem;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .board-q {
+      padding: 0.6rem;
+      text-align: center;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      cursor: pointer;
+      transition: all 0.15s;
+      font-weight: 500;
+    }
+    .board-q:hover:not(.played) {
+      background: rgba(233,69,96,0.2);
+    }
+    .board-q.played {
+      opacity: 0.2;
+      cursor: default;
+      text-decoration: line-through;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      background: rgba(0,0,0,0.2);
+      padding: 1rem;
+      border-left: 1px solid rgba(255,255,255,0.08);
+      overflow-y: auto;
+    }
+    .sidebar h3 { color: #888; font-size: 0.85rem; text-transform: uppercase; margin-bottom: 0.75rem; }
+    .player-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.6rem 0.75rem;
+      background: rgba(255,255,255,0.04);
+      border-radius: 8px;
+      margin-bottom: 0.4rem;
+    }
+    .player-row.active { border: 1px solid #e94560; background: rgba(233,69,96,0.1); }
+    .player-row .pname { font-weight: 500; }
+    .player-row .pscore { font-weight: bold; color: #e94560; }
+    .controls { margin-top: 1.5rem; }
+    .ctrl-btn {
+      width: 100%;
+      padding: 0.6rem;
+      margin-bottom: 0.4rem;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px;
+      background: rgba(255,255,255,0.05);
+      color: #e0e0e0;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: all 0.15s;
+    }
+    .ctrl-btn:hover { background: rgba(233,69,96,0.2); border-color: #e94560; }
+    .ctrl-btn.danger { color: #e94560; }
+
+    /* Waiting screen */
+    .waiting-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      text-align: center;
+    }
+    .waiting-screen .emoji { font-size: 4rem; margin-bottom: 1rem; }
+    .waiting-screen .text { font-size: 1.5rem; color: #888; }
+
+    /* Question Overlay */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.92);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s;
+    }
+    .overlay.show { opacity: 1; pointer-events: all; }
+    .overlay-card {
+      background: #1a1a2e;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 16px;
+      padding: 2.5rem;
+      max-width: 800px;
+      width: 90%;
+      text-align: center;
+    }
+    .overlay-card .cat { color: #e94560; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 1rem; }
+    .overlay-card .qtext { font-size: 1.8rem; font-weight: 600; margin-bottom: 1.5rem; line-height: 1.4; }
+    .overlay-card .qimg { max-width: 100%; max-height: 350px; border-radius: 10px; margin: 1rem 0; }
+    .overlay-card .hint { color: #666; font-style: italic; margin-top: 2rem; }
+
+    /* Answer overlay */
+    .answer-card .result-icon { font-size: 4rem; margin-bottom: 1rem; }
+    .answer-card .atext { font-size: 1.3rem; margin: 1rem 0; line-height: 1.5; }
+    .answer-card .aimg { max-width: 100%; max-height: 300px; border-radius: 10px; }
+
+    /* Scoreboard */
+    .scoreboard h2 { font-size: 2.5rem; margin-bottom: 2rem; }
+    .sb-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 1rem 1.5rem;
+      background: rgba(255,255,255,0.04);
+      border-radius: 10px;
+      margin-bottom: 0.75rem;
+    }
+    .sb-row.first { background: rgba(255,215,0,0.1); border: 1px solid #ffd700; }
+    .sb-row .rank { font-size: 1.5rem; width: 40px; }
+    .sb-row .name { flex: 1; font-size: 1.2rem; }
+    .sb-row .score { font-size: 1.5rem; font-weight: bold; color: #e94560; }
+
+    /* Toast */
+    .toast-container { position: fixed; top: 1rem; right: 1rem; z-index: 200; display: flex; flex-direction: column; gap: 0.4rem; }
+    .toast {
+      background: #1a1a2e;
+      border: 1px solid rgba(255,255,255,0.1);
+      padding: 0.6rem 1rem;
+      border-radius: 8px;
+      animation: slideIn 0.3s;
+    }
+    @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+    /* Floating reaction */
+    .floating-emoji {
+      position: fixed;
+      font-size: 2rem;
+      pointer-events: none;
+      animation: floatUp 2s ease-out forwards;
+      z-index: 99;
+    }
+    @keyframes floatUp { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-200px); opacity: 0; } }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>Вікторина</h1>
+    <div class="info">
+      <span class="current-player">Хід: <strong id="currentPlayer">—</strong></span>
+      <span class="round-badge">Раунд <span id="roundNum">1</span></span>
+      <span class="timer-box" id="timerBox"></span>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="board">
+      <!-- Waiting before game starts -->
+      <div id="waitingScreen" class="waiting-screen">
+        <div class="emoji">🧠</div>
+        <div class="text">Очікування гравців...</div>
+      </div>
+      <!-- Board (hidden until game starts) -->
+      <div id="boardGrid" class="board-grid" style="display:none;"></div>
+    </div>
+
+    <div class="sidebar">
+      <h3>Гравці</h3>
+      <div id="playersSidebar"></div>
+
+      <div class="controls">
+        <h3>Керування</h3>
+        <button class="ctrl-btn" onclick="socket.emit('startGame')">▶ Старт гри</button>
+        <button class="ctrl-btn" onclick="socket.emit('adminSkipTurn')">⏭ Наступний гравець</button>
+        <button class="ctrl-btn" onclick="socket.emit('adminEndGame')">🏆 Завершити</button>
+        <button class="ctrl-btn danger" onclick="socket.emit('adminResetGame')">↺ Скинути</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Question Overlay -->
+  <div class="overlay" id="questionOverlay">
+    <div class="overlay-card">
+      <div class="cat" id="qCat"></div>
+      <div class="qtext" id="qText"></div>
+      <img class="qimg" id="qImg" style="display:none;">
+      <div class="hint" id="qHint">Гравець думає...</div>
+    </div>
+  </div>
+
+  <!-- Answer Overlay -->
+  <div class="overlay" id="answerOverlay">
+    <div class="overlay-card answer-card">
+      <div class="result-icon" id="aIcon"></div>
+      <div class="atext" id="aText"></div>
+      <img class="aimg" id="aImg" style="display:none;">
+    </div>
+  </div>
+
+  <!-- Scoreboard Overlay -->
+  <div class="overlay" id="scoreboardOverlay">
+    <div class="overlay-card scoreboard">
+      <h2>Підсумки</h2>
+      <div id="sbList"></div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toasts"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let topics = [];
+
+    function toast(msg) {
+      const t = document.createElement('div');
+      t.className = 'toast';
+      t.textContent = msg;
+      document.getElementById('toasts').appendChild(t);
+      setTimeout(() => t.remove(), 3000);
+    }
+
+    // Render board
+    function renderBoard(data) {
+      topics = data;
+      const grid = document.getElementById('boardGrid');
+      grid.innerHTML = '';
+      data.forEach((cat, ci) => {
+        if (!cat.name || !cat.name.trim()) return;
+        const col = document.createElement('div');
+        col.className = 'board-cat';
+        col.innerHTML = `<div class="board-cat-header">${cat.name}</div>`;
+        (cat.questions || []).forEach((q, qi) => {
+          const btn = document.createElement('div');
+          btn.className = 'board-q' + (q.played ? ' played' : '');
+          btn.textContent = q.value || (qi+1)*100;
+          if (!q.played) btn.onclick = () => socket.emit('showQuestion', { categoryIndex: ci, questionIndex: qi });
+          col.appendChild(btn);
+        });
+        grid.appendChild(col);
+      });
+    }
+
+    // Update players sidebar
+    function renderPlayers(players, currentName) {
+      const el = document.getElementById('playersSidebar');
+      if (!players.length) { el.innerHTML = '<div style="color:#666;padding:0.5rem;">Ще немає</div>'; return; }
+      el.innerHTML = players.map(p =>
+        `<div class="player-row${p.name === currentName ? ' active' : ''}">
+          <span class="pname">${p.name}</span>
+          <span class="pscore">${p.score}</span>
+        </div>`
+      ).join('');
+    }
+
+    // Socket events
+    socket.on('updateTopics', renderBoard);
+    socket.on('updateRound', n => document.getElementById('roundNum').textContent = n);
+    socket.on('updateTimer', sec => {
+      const el = document.getElementById('timerBox');
+      if (sec < 0) { el.textContent = ''; el.className = 'timer-box'; return; }
+      el.textContent = sec;
+      el.className = 'timer-box' + (sec <= 10 ? ' danger' : sec <= 30 ? ' warning' : '');
+    });
+    socket.on('updateCurrentPlayer', name => {
+      document.getElementById('currentPlayer').textContent = name || '—';
+      renderPlayers(window.currentPlayers || [], name);
+    });
+    socket.on('updatePlayers', ({ players }) => {
+      window.currentPlayers = players;
+      renderPlayers(players, document.getElementById('currentPlayer').textContent);
+    });
+
+    socket.on('gameStarted', () => {
+      document.getElementById('waitingScreen').style.display = 'none';
+      document.getElementById('boardGrid').style.display = '';
+      toast('Гра почалась!');
+    });
+
+    socket.on('displayQuestion', ({ question, currentPlayerName }) => {
+      document.getElementById('qCat').textContent = '';
+      document.getElementById('qText').textContent = question.text;
+      const imgEl = document.getElementById('qImg');
+      if (question.questionImageUrl) { imgEl.src = question.questionImageUrl; imgEl.style.display = ''; }
+      else imgEl.style.display = 'none';
+      document.getElementById('qHint').textContent = currentPlayerName ? `${currentPlayerName} думає...` : 'Гравець думає...';
+      document.getElementById('questionOverlay').classList.add('show');
+    });
+
+    socket.on('timeIsUp', ({ question, selectedIndex }) => {
+      document.getElementById('questionOverlay').classList.remove('show');
+      const correct = selectedIndex >= 0 && (question.correctIndices || []).includes(selectedIndex);
+      document.getElementById('aIcon').textContent = correct ? '✅' : '❌';
+      document.getElementById('aText').textContent = question.answerText || '';
+      const aImg = document.getElementById('aImg');
+      if (question.answerImageUrl) { aImg.src = question.answerImageUrl; aImg.style.display = ''; }
+      else aImg.style.display = 'none';
+      document.getElementById('answerOverlay').classList.add('show');
+      setTimeout(() => document.getElementById('answerOverlay').classList.remove('show'), 5000);
+    });
+
+    socket.on('questionClosed', () => document.getElementById('questionOverlay').classList.remove('show'));
+
+    socket.on('finalScoreboard', players => {
+      const sorted = [...players].sort((a,b) => b.score - a.score);
+      document.getElementById('sbList').innerHTML = sorted.map((p, i) =>
+        `<div class="sb-row${i===0?' first':''}">
+          <span class="rank">${i===0?'🥇':i===1?'🥈':i===2?'🥉':'#'+(i+1)}</span>
+          <span class="name">${p.name}</span>
+          <span class="score">${p.score}</span>
+        </div>`
+      ).join('');
+      document.getElementById('scoreboardOverlay').classList.add('show');
+    });
+
+    socket.on('message', ({ text }) => toast(text));
+    socket.on('showReaction', ({ emoji }) => {
+      const el = document.createElement('div');
+      el.className = 'floating-emoji';
+      el.textContent = emoji;
+      el.style.left = (Math.random()*60+20)+'%';
+      el.style.bottom = '10%';
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 2000);
+    });
+    socket.on('gameReset', () => location.reload());
+    socket.on('error', ({ message }) => toast('Error: ' + message));
+  </script>
+</body>
+</html>
