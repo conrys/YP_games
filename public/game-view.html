@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Game View — YP Games</title>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/game-view.css">
+</head>
+<body>
+  <div class="game-view">
+    <!-- Header: назва гри + поточний стан -->
+    <header class="game-header">
+      <h1 id="gameTitle">YP Games</h1>
+      <div class="game-status" id="gameStatus">Очікування...</div>
+    </header>
+
+    <!-- Main game area -->
+    <main id="gameArea" class="game-area">
+      <!-- Контент гри вставляється динамічно -->
+      <p class="placeholder">Обери гру в lobby для початку</p>
+    </main>
+
+    <!-- Sidebar: гравці та рахунок -->
+    <aside class="sidebar">
+      <h3>Гравці</h3>
+      <div id="sidebarPlayers" class="sidebar-players">
+        <p class="empty">Ще немає гравців</p>
+      </div>
+    </aside>
+
+    <!-- Overlay для питань/анімацій -->
+    <div id="overlay" class="overlay hidden">
+      <div class="overlay-content" id="overlayContent">
+        <!-- Динамічний контент -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/game-view.js"></script>
+</body>
+</html>
