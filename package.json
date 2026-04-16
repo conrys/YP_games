@@ -1,6 +1,7 @@
 {
   "name": "yp-games-launcher",
   "productName": "YP Games",
+  "author": "conrys",
   "private": true,
   "type": "module",
   "version": "0.1.0",
@@ -11,12 +12,13 @@
     "dev:electron": "electron .",
     "start": "electron .",
     "build": "electron-builder",
-    "build:win": "electron-builder --win --x64"
+    "build:win": "node scripts/build-win.cjs",
+    "test:smoke": "node scripts/test-smoke.cjs"
   },
   "dependencies": {
     "express": "^5.1.0",
-    "socket.io": "^4.8.1",
-    "qrcode": "^1.5.4"
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.1"
   },
   "devDependencies": {
     "electron": "^33.0.0",
@@ -31,18 +33,21 @@
     "files": [
       "electron/**/*",
       "server/**/*",
-      "games/**/*",
-      "simple-games/**/*",
+      "node_modules/**/*",
       "package.json"
     ],
     "extraResources": [
-      { "from": "games", "to": "games" },
-      { "from": "simple-games", "to": "simple-games" },
-      { "from": "node_modules", "to": "node_modules" }
+      {
+        "from": "server",
+        "to": "server"
+      },
+      {
+        "from": "electron/launcher",
+        "to": "electron/launcher"
+      }
     ],
     "win": {
-      "target": "nsis",
-      "icon": "electron/icon.ico"
+      "target": "nsis"
     },
     "nsis": {
       "oneClick": false,

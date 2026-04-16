@@ -4,3 +4,14 @@ dist/
 *.log
 .DS_Store
 electron/icon.ico
+
+# Games folders (separate branch)
+крд/games/
+крд/simple-games/
+games/
+simple-games/
+крд/tools/
+
+# Dev temp files
+.env
+.env.local

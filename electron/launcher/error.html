@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <title>YP Games - Помилка</title>
+  <style>
+    body {
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: #0b1020;
+      color: #e6edf8;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      text-align: center;
+    }
+    .icon { font-size: 4rem; margin-bottom: 1rem; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    p { color: #93a0b8; max-width: 400px; line-height: 1.6; }
+    code {
+      background: rgba(255,255,255,0.1);
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="icon">⚠️</div>
+  <h1>Не вдалося запустити Hub сервер</h1>
+  <p>
+    Перевірте консоль розробника (<code>Ctrl+Shift+I</code>) для деталей.
+    <br><br>
+    Переконайтесь що:<br>
+    • Папка <code>крд/games</code> існує<br>
+    • Node.js встановлено<br>
+    • Порт 3002 вільний
+  </p>
+</body>
+</html>

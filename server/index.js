@@ -3,6 +3,7 @@ import http from 'http';
 import { Server } from 'socket.io';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
+import fs from 'fs';
 import os from 'os';
 import { GameScanner } from './core/GameScanner.js';
 import { GameHost } from './core/GameHost.js';
@@ -31,119 +32,143 @@ const LOCAL_IP = getLocalIP();
 const scanner = new GameScanner();
 const gameHost = new GameHost();
 
-// Скануємо ігри при старті
 scanner.scan();
 
-// === ROUTES ===
-app.get('/', (_req, res) => res.sendFile(join(__dirname, '../electron/launcher/index.html')));
+function resolveLauncherUiPath() {
+  const candidates = [
+    join(__dirname, '../electron/launcher'),
+    join(process.resourcesPath || '', 'electron/launcher'),
+    join(process.resourcesPath || '', 'app.asar/electron/launcher'),
+  ].filter(Boolean);
+
+  return candidates.find(candidate => fs.existsSync(candidate)) || candidates[0];
+}
+
+function getLibraryPaths() {
+  return scanner.getLibraryPaths();
+}
+
+function serializeGame(game) {
+  const status = gameHost.getGameStatus(game.id);
+  return {
+    id: game.id,
+    name: game.name,
+    description: game.description,
+    tagline: game.tagline,
+    author: game.author,
+    genre: game.genre,
+    tags: game.tags,
+    type: game.type,
+    minPlayers: game.minPlayers,
+    maxPlayers: game.maxPlayers,
+    version: game.version,
+    manifestVersion: game.manifestVersion,
+    cover: game.cover,
+    icon: game.icon,
+    logo: game.logo,
+    banner: game.banner,
+    hasCover: game.hasCover,
+    gameViewPath: game.gameViewPath,
+    playerViewPath: game.playerViewPath,
+    running: gameHost.isRunning(game.id),
+    port: status.port,
+  };
+}
+
+const launcherUiPath = resolveLauncherUiPath();
+
+app.use(express.static(launcherUiPath));
+
+app.use('/games', (req, res, next) => {
+  const { gamesDir } = getLibraryPaths();
+  if (!gamesDir) return res.status(404).send('Games library not found');
+  return express.static(gamesDir)(req, res, next);
+});
+
+app.use('/simple', (req, res, next) => {
+  const { legacySimpleGamesDir } = getLibraryPaths();
+  if (!legacySimpleGamesDir) return res.status(404).send('Legacy simple-games library not found');
+  return express.static(legacySimpleGamesDir)(req, res, next);
+});
+
+app.get('/', (_req, res) => res.sendFile(join(launcherUiPath, 'index.html')));
 app.get('/health', (_req, res) => res.json({ ok: true }));
+app.get('/favicon.ico', (_req, res) => res.status(204).end());
 
 app.get('/meta', (_req, res) => {
+  const { gamesDir, legacySimpleGamesDir } = getLibraryPaths();
   res.json({
     baseUrl: `http://${LOCAL_IP}:${PORT}/`,
     localIp: LOCAL_IP,
     port: PORT,
+    gamesDir,
+    legacySimpleGamesDir,
   });
 });
 
-// API: список ігор (динамічне сканування)
 app.get('/api/games', (_req, res) => {
   const games = scanner.scan();
-  const activeGames = gameHost.getActiveGames();
-  
-  res.json({
-    games: games.map(g => ({
-      ...g,
-      running: gameHost.isRunning(g.id),
-      port: gameHost.isRunning(g.id) ? gameHost.getGameStatus(g.id).port : null,
-    })),
-  });
+  res.json({ games: games.map(serializeGame) });
 });
 
-// API: запустити гру
 app.post('/api/games/:id/start', (req, res) => {
   const game = scanner.getGame(req.params.id);
   if (!game) return res.status(404).json({ error: 'game_not_found' });
-  
-  if (game.type === 'simple') {
+
+  if (game.type === 'html') {
     return res.json({ status: 'simple_game', gameViewPath: game.gameViewPath });
   }
-  
+
   const result = gameHost.startGame(game);
-  res.json(result);
+  return res.json(result);
 });
 
-// API: зупинити гру
 app.post('/api/games/:id/stop', (req, res) => {
   const success = gameHost.stopGame(req.params.id);
   res.json({ ok: success });
 });
 
-// API: статус гри
 app.get('/api/games/:id/status', (req, res) => {
   const game = scanner.getGame(req.params.id);
   if (!game) return res.status(404).json({ error: 'game_not_found' });
-  
-  res.json({
-    ...game,
-    running: gameHost.isRunning(req.params.id),
-    port: gameHost.isRunning(req.params.id) ? gameHost.getGameStatus(req.params.id).port : null,
-  });
+
+  res.json(serializeGame(game));
 });
 
-// Проксі: якщо гра запущена, проксуємо до неї
-app.use('/games/:gameId', (req, res) => {
-  const gameId = req.params.gameId;
-  const game = scanner.getGame(gameId);
-  
-  if (!game) return res.status(404).send('Game not found');
-  
-  if (game.type === 'simple') {
-    // Прості ігри обслуговуються напряму
-    const filePath = join(game.dir, req.path === '/' ? game.gameViewPath : req.path);
-    return res.sendFile(filePath);
-  }
-  
+app.use('/proxy/:gameId', (req, res) => {
+  const { gameId } = req.params;
+
   if (!gameHost.isRunning(gameId)) {
-    return res.status(400).send('Game not running. Start it first via /api/games/:id/start');
+    return res.status(400).send('Game not running');
   }
-  
+
   const { port } = gameHost.getGameStatus(gameId);
   const targetUrl = `http://localhost:${port}${req.path}`;
-  
-  // Простий проксі через fetch
+
   fetch(targetUrl)
-    .then(r => r.text())
+    .then(response => {
+      res.status(response.status);
+      response.headers.forEach((value, key) => res.setHeader(key, value));
+      return response.text();
+    })
     .then(body => res.send(body))
     .catch(() => res.status(502).send('Game server error'));
 });
 
-// === Static: launcher UI ===
-app.use(express.static(join(__dirname, '../electron/launcher')));
-
-// === Static: game assets (covers, etc) ===
-app.use('/games', express.static(join(__dirname, '../games')));
-
-// === Static: simple games ===
-app.use('/simple', express.static(join(__dirname, '../simple-games')));
-
-// === Socket.IO: основний хаб ===
-io.on('connection', (socket) => {
-  console.log(`[Hub] Підключення: ${socket.id}`);
+io.on('connection', socket => {
+  console.log(`[Hub] +${socket.id}`);
 
   socket.on('rescanGames', () => {
     const games = scanner.scan();
-    socket.emit('gamesList', games);
+    socket.emit('gamesList', games.map(serializeGame));
   });
 
   socket.on('disconnect', () => {
-    console.log(`[Hub] Відключення: ${socket.id}`);
+    console.log(`[Hub] -${socket.id}`);
   });
 });
 
-// === Shutdown ===
 process.on('SIGINT', () => {
-  console.log('\n[Hub] Зупинка всіх ігор...');
   gameHost.stopAll();
   process.exit(0);
 });
@@ -153,13 +178,14 @@ process.on('SIGTERM', () => {
   process.exit(0);
 });
 
-// === START ===
 httpServer.listen(PORT, () => {
-  console.log(``);
-  console.log(`🎮 YP Games Hub`);
-  console.log(`═══════════════════════════════`);
-  console.log(`  Local:  http://localhost:${PORT}`);
+  console.log('');
+  console.log('YP Games Hub');
+  console.log('===================================');
+  console.log(`  Local:   http://localhost:${PORT}`);
   console.log(`  Network: http://${LOCAL_IP}:${PORT}`);
-  console.log(`  Games found: ${scanner.getAll().length}`);
-  console.log(`═══════════════════════════════`);
+  console.log(`  Games:   ${scanner.getAll().length} (${scanner.getServerGames().length} server, ${scanner.getSimpleGames().length} html)`);
+  console.log(`  Library: ${getLibraryPaths().gamesDir || 'not found'}`);
+  console.log(`  UI:      ${launcherUiPath}`);
+  console.log('===================================');
 });
